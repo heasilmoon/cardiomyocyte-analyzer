@@ -26,7 +26,11 @@ if %errorlevel%==0 (
   set PY=python
 )
 
-if not exist ".venv" (
+REM A half-made .venv (interrupted first run) has no pip; rebuild it.
+if exist ".venv\Scripts\python.exe" (
+  .venv\Scripts\python.exe -m pip --version >nul 2>nul || rmdir /s /q .venv
+)
+if not exist ".venv\Scripts\python.exe" (
   echo [2/4] Creating virtual environment (first run only)...
   %PY% -m venv .venv
 )
@@ -34,9 +38,9 @@ call .venv\Scripts\activate.bat
 
 echo [3/4] Installing/checking packages...
 python -m pip install -q --upgrade pip
-pip install -q -r requirements.txt
+python -m pip install -q -r requirements.txt
 
 echo [4/4] Starting server at http://localhost:8000  (close this window to stop)
 start "" "http://localhost:8000"
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 pause

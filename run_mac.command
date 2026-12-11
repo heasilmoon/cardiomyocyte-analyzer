@@ -20,17 +20,20 @@ if ! command -v $PY >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ ! -d .venv ]; then
+# A half-made .venv (interrupted first run, or made before Python was
+# installed) has no pip; rebuild it instead of failing with "pip not found".
+if [ ! -x .venv/bin/python ] || ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
   echo "[2/4] 가상환경 만드는 중 (최초 1회)..."
+  rm -rf .venv
   $PY -m venv .venv
 fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
 
 echo "[3/4] 필요한 패키지 확인/설치 중..."
-pip install -q --upgrade pip
-pip install -q -r requirements.txt
+python -m pip install -q --upgrade pip
+python -m pip install -q -r requirements.txt
 
 echo "[4/4] 서버 시작: http://localhost:8000  (끝내려면 이 창에서 Ctrl+C)"
 ( sleep 3; open "http://localhost:8000" ) &
-exec uvicorn app.main:app --host 127.0.0.1 --port 8000
+exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
