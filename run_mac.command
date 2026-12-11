@@ -13,16 +13,31 @@ if command -v git >/dev/null 2>&1 && [ -d .git ]; then
 fi
 
 cd backend
-PY=python3
-if ! command -v $PY >/dev/null 2>&1; then
-  echo "python3 가 없습니다. https://www.python.org/downloads/ 에서 Python 3.11 이상을 설치한 뒤 다시 실행하세요."
+# Pick the newest Python 3.11+ we can find. macOS ships an old python3 (3.9)
+# with the Xcode command line tools that comes first on PATH, so prefer the
+# python.org framework install, then versioned commands, then plain python3.
+PY=""
+for cand in /Library/Frameworks/Python.framework/Versions/3.1[1-9]/bin/python3 \
+            python3.13 python3.12 python3.11 python3; do
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+    PY=$(command -v "$cand"); break
+  fi
+done
+# The loop above visits versioned framework paths oldest-first; take the newest.
+newest=$(ls -d /Library/Frameworks/Python.framework/Versions/3.1[1-9]/bin/python3 2>/dev/null | tail -1)
+if [ -n "$newest" ]; then PY="$newest"; fi
+if [ -z "$PY" ]; then
+  echo "Python 3.11 이상이 없습니다 (지금 python3: $(python3 --version 2>&1))."
+  echo "https://www.python.org/downloads/ 에서 설치한 뒤 이 파일을 다시 실행하세요."
   read -r -p "Enter를 누르면 닫힙니다." _
   exit 1
 fi
+echo "사용할 Python: $PY ($("$PY" --version))"
 
 # A half-made .venv (interrupted first run, or made before Python was
 # installed) has no pip; rebuild it instead of failing with "pip not found".
-if [ ! -x .venv/bin/python ] || ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
+if [ ! -x .venv/bin/python ] || ! .venv/bin/python -m pip --version >/dev/null 2>&1 \
+   || ! .venv/bin/python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
   echo "[2/4] 가상환경 만드는 중 (최초 1회)..."
   rm -rf .venv
   $PY -m venv .venv
